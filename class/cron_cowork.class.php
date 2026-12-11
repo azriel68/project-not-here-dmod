@@ -417,10 +417,33 @@ class CronCowork {
                 'price' => $ticket->amount * (1 + ($basket->vatRate / 100)),
             ]);
 
-            $total += $ticket->amount; 
-            
+            $total += $ticket->amount;
+
         }
-        
+
+        // Promo code: a negative line with the discount excluding VAT computed by the API,
+        // so the invoice total matches the amount paid by the member
+        $discount = (float) ($basket->discount ?? 0);
+        if ($discount > 0) {
+            $promoCode = $basket->promoCode ?? null;
+            $description = 'Remise';
+            if (!empty($promoCode)) {
+                $value = $promoCode->type === 'percent'
+                    ? '-'.str_replace('.', ',', (string) (float) $promoCode->value).' %'
+                    : '-'.number_format((float) $promoCode->value, 2, ',', ' ').' € HT';
+                $description = 'Code promo '.$promoCode->code.' ('.$value.')';
+            }
+            $lines[] = [
+                'description' => $description,
+                'subprice' => -$discount,
+                'tvatx' => $basket->vatRate,
+                'price' => -$discount * (1 + ($basket->vatRate / 100)),
+            ];
+
+            // Rounded: a 100 % code leaves exactly 0, no invoice, like a basket paid in points
+            $total = round($total - $discount, 2);
+        }
+
 
         return $this->getInvoice($total, $entity->id, $wallet, $userData, $lines);
     }
