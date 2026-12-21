@@ -421,6 +421,24 @@ class CronCowork {
 
         }
 
+        // Event seats, one per participant (absent from the API before the events)
+        foreach ($basket->eventTickets ?? [] as $eventTicket) {
+            $dateStart = new \DateTime($eventTicket->dateStart, new \DateTimeZone("UTC"));
+            $dateEnd = new \DateTime($eventTicket->dateEnd, new \DateTimeZone("UTC"));
+
+            $lines[] = array_merge((array) $eventTicket, [
+                'description' => $eventTicket->title . ' le ' . $dateStart->format('d/m/Y') . ' de ' . $dateStart->format('H:i') . ' à ' . $dateEnd->format('H:i')
+                    . ' - ' . $eventTicket->rateLabel . ' - ' . $eventTicket->name,
+                'dateStart' => $dateStart->getTimestamp(),
+                'dateEnd' => $dateEnd->getTimestamp(),
+                'subprice' => $eventTicket->amount,
+                'tvatx' => $basket->vatRate,
+                'price' => $eventTicket->amount * (1 + ($basket->vatRate / 100)),
+            ]);
+
+            $total += $eventTicket->amount;
+        }
+
         // Promo code: a negative line with the discount excluding VAT computed by the API,
         // so the invoice total matches the amount paid by the member
         $discount = (float) ($basket->discount ?? 0);
